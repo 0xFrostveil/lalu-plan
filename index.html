@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>线代方案 A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* ---- tokens ---- */
+:root{
+  --bg:#f2f5f8;
+  --bg-2:#ffffff;
+  --fg:#12161d;
+  --muted:#59636f;
+  --faint:#8b94a3;
+  --line:#dbe1e9;
+  --line-2:#eaeef4;
+  --accent:#24459a;
+  --accent-soft:#e7edfa;
+  --key:#96650f;
+  --key-soft:#fbf1dc;
+  --bar-bg:rgba(242,245,248,.86);
+  --grid:rgba(18,22,29,.028);
+  --shadow:0 1px 2px rgba(18,22,29,.05),0 10px 26px -14px rgba(18,22,29,.22);
+  --font-body:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",-apple-system,system-ui,sans-serif;
+  --font-display:"Space Grotesk",var(--font-body);
+  --font-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0d1015; --bg-2:#151a22; --fg:#e6eaf1; --muted:#98a2b3; --faint:#6f7887;
+    --line:#232a36; --line-2:#1c222c; --accent:#8fadf5; --accent-soft:#18202f;
+    --key:#e2b264; --key-soft:#251d10;
+    --bar-bg:rgba(13,16,21,.82); --grid:rgba(230,234,241,.032);
+    --shadow:0 1px 2px rgba(0,0,0,.45),0 12px 30px -16px rgba(0,0,0,.8);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0d1015; --bg-2:#151a22; --fg:#e6eaf1; --muted:#98a2b3; --faint:#6f7887;
+  --line:#232a36; --line-2:#1c222c; --accent:#8fadf5; --accent-soft:#18202f;
+  --key:#e2b264; --key-soft:#251d10;
+  --bar-bg:rgba(13,16,21,.82); --grid:rgba(230,234,241,.032);
+  --shadow:0 1px 2px rgba(0,0,0,.45),0 12px 30px -16px rgba(0,0,0,.8);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-bottom:5rem;
+  background-color:var(--bg);
+  background-image:
+    linear-gradient(var(--grid) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:28px 28px;
+  color:var(--fg);
+  font-family:var(--font-body);
+  font-size:16px;
+  line-height:1.8;
+  -webkit-text-size-adjust:100%;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:41rem;margin:0 auto}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:5px}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+/* ---- sticky bar ---- */
+.topbar{
+  position:sticky;top:0;z-index:30;
+  margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px))) 0 calc(-1 * max(16px,env(safe-area-inset-right,0px)));
+  padding:0 max(16px,env(safe-area-inset-left,0px));
+  background:var(--bar-bg);
+  -webkit-backdrop-filter:blur(14px) saturate(160%);
+  backdrop-filter:blur(14px) saturate(160%);
+  border-bottom:1px solid var(--line);
+}
+.topbar .in{
+  max-width:41rem;margin:0 auto;
+  display:flex;align-items:center;gap:.75rem;
+  height:2.9rem;
+}
+.tb-name{
+  font-family:var(--font-display);font-weight:500;font-size:.82rem;
+  letter-spacing:.02em;flex:1;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.tb-name span{color:var(--accent)}
+.tb-prog{
+  font-family:var(--font-mono);font-size:.7rem;color:var(--muted);
+  font-variant-numeric:tabular-nums;
+}
+.tb-rail{height:2px;background:var(--line-2);position:relative;overflow:hidden}
+.tb-rail i{position:absolute;inset:0 auto 0 0;width:0;background:var(--accent);transition:width .3s ease}
+
+/* ---- hero ---- */
+.hero{padding:2.6rem 0 2rem}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:.5rem;
+  font-family:var(--font-mono);font-size:.7rem;letter-spacing:.16em;
+  color:var(--accent);text-transform:uppercase;margin:0 0 1rem;
+}
+.eyebrow::before{content:"";width:1.4rem;height:1px;background:var(--accent);opacity:.7}
+h1{
+  font-family:var(--font-display);font-weight:700;
+  font-size:clamp(2.1rem,9vw,2.9rem);line-height:1.14;
+  margin:0;letter-spacing:-.02em;text-wrap:balance;
+}
+.dek{margin:.85rem 0 0;color:var(--muted);font-size:.95rem;max-width:32rem}
+
+.thesis{
+  margin:1.7rem 0 0;padding:1.05rem 1.15rem;
+  background:var(--bg-2);border:1px solid var(--line);
+  border-left:3px solid var(--key);border-radius:0 10px 10px 0;
+  box-shadow:var(--shadow);
+}
+.thesis .lb{
+  display:block;font-family:var(--font-mono);font-size:.67rem;
+  letter-spacing:.14em;color:var(--key);margin-bottom:.45rem;
+}
+.thesis p{
+  margin:0;font-size:1rem;line-height:1.7;font-weight:500;color:var(--fg);
+}
+.thesis p b{color:var(--key);font-weight:700}
+
+.meta{
+  display:flex;flex-wrap:wrap;gap:.4rem .9rem;align-items:center;
+  margin:1.5rem 0 0;font-family:var(--font-mono);
+  font-size:.7rem;color:var(--faint);letter-spacing:.03em;
+}
+.meta em{font-style:normal;color:var(--fg)}
+.meta .dot{width:3px;height:3px;border-radius:50%;background:var(--faint)}
+
+/* ---- sections ---- */
+section{margin-top:3.1rem}
+h2{
+  display:flex;align-items:center;gap:.7rem;margin:0 0 1.15rem;
+  font-family:var(--font-display);font-size:.98rem;font-weight:500;letter-spacing:.01em;
+}
+h2 .n{
+  font-family:var(--font-mono);font-size:.68rem;color:var(--accent);
+  letter-spacing:.1em;padding-top:.1rem;
+}
+h2::after{content:"";flex:1;height:1px;background:var(--line)}
+h2 .hint{font-family:var(--font-body);font-size:.72rem;color:var(--faint);letter-spacing:0}
+
+/* ---- principles ---- */
+.principles{list-style:none;margin:0;padding:0;display:grid;gap:.55rem}
+.principles li{
+  display:grid;grid-template-columns:2.1rem 1fr;gap:.85rem;
+  padding:.95rem 1rem;background:var(--bg-2);
+  border:1px solid var(--line);border-radius:10px;
+}
+.principles .k{
+  font-family:var(--font-mono);font-size:.7rem;color:var(--accent);
+  padding-top:.35rem;letter-spacing:.04em;
+}
+.principles .t{min-width:0}
+.principles .t b{display:block;font-weight:600;margin-bottom:.1rem}
+.principles .t span{font-size:.88rem;color:var(--muted);line-height:1.7}
+
+/* ---- roles ---- */
+.roles{display:grid;gap:0;margin:0;border-top:1px solid var(--line)}
+.role{
+  display:grid;grid-template-columns:5.4rem 1fr;gap:.9rem;
+  padding:.72rem 0;border-bottom:1px solid var(--line);align-items:baseline;
+}
+.role dt{font-family:var(--font-display);font-size:.88rem;font-weight:500;color:var(--fg)}
+.role dd{margin:0;font-size:.86rem;min-width:0}
+.role dd .r{color:var(--accent);font-weight:500;margin-right:.45rem}
+.role dd .d{color:var(--muted)}
+
+/* ---- chapter map ---- */
+.map{border-top:1px solid var(--line)}
+details{border-bottom:1px solid var(--line)}
+summary{
+  display:flex;align-items:center;gap:.7rem;
+  padding:.9rem 0;cursor:pointer;list-style:none;
+}
+summary::-webkit-details-marker{display:none}
+summary:focus{outline:none}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.ch{
+  font-family:var(--font-mono);font-size:.68rem;color:var(--faint);
+  flex:0 0 2.6rem;letter-spacing:.02em;padding-top:.12rem;
+}
+.ct{font-size:.92rem;font-weight:500;flex:1;min-width:0}
+.cnt{
+  font-family:var(--font-mono);font-size:.66rem;color:var(--muted);
+  letter-spacing:.02em;flex:0 0 auto;
+}
+.cnt b{color:var(--accent);font-weight:500}
+.ico{
+  font-family:var(--font-mono);color:var(--faint);font-size:.95rem;
+  line-height:1;width:.9rem;text-align:center;flex:0 0 auto;
+  transition:transform .2s ease,color .2s ease;
+}
+details[open] .ico{transform:rotate(45deg);color:var(--accent)}
+.body{padding:.1rem 0 1.15rem}
+.ln{
+  display:grid;grid-template-columns:2.6rem 1fr;gap:.7rem;
+  padding:.4rem 0;font-size:.87rem;align-items:baseline;
+}
+.ln b{
+  font-family:var(--font-mono);font-weight:500;font-size:.66rem;
+  letter-spacing:.03em;white-space:nowrap;
+}
+.ln.deep b{color:var(--accent)}
+.ln.deep .v{font-weight:500;color:var(--fg)}
+.ln.skim b{color:var(--faint)}
+.ln.skim .v{color:var(--muted)}
+.ln.skip b{color:var(--faint);opacity:.7}
+.ln.skip .v{color:var(--faint);text-decoration:line-through;text-decoration-thickness:1px;text-decoration-color:var(--line)}
+.ln.course b{color:var(--faint)}
+.ln.course .v{color:var(--muted);font-size:.83rem}
+.v{min-width:0;line-height:1.7}
+.note{
+  margin:.55rem 0 0;font-size:.8rem;line-height:1.7;color:var(--muted);
+  padding:.55rem .8rem;background:var(--accent-soft);border-radius:6px;
+}
+.note b{color:var(--fg);font-weight:600}
+
+/* ---- phases ---- */
+.phases{list-style:none;margin:0;padding:0;position:relative}
+.phases::before{
+  content:"";position:absolute;left:.52rem;top:.7rem;bottom:1.2rem;
+  width:1px;background:var(--line);
+}
+.task{
+  display:grid;grid-template-columns:auto 1fr;gap:.9rem;
+  padding:.85rem 0 .85rem 0;align-items:start;position:relative;
+}
+.task .bullet{
+  width:1.06rem;height:1.06rem;border-radius:50%;
+  border:1.5px solid var(--line);background:var(--bg);
+  margin-top:.32rem;flex:0 0 auto;position:relative;z-index:1;
+}
+.task .tt{min-width:0}
+.task .top{display:flex;align-items:baseline;gap:.55rem;flex-wrap:wrap}
+.stag{
+  font-family:var(--font-mono);font-size:.68rem;color:var(--muted);
+  letter-spacing:.02em;
+}
+.thour{
+  font-family:var(--font-mono);font-size:.65rem;color:var(--accent);
+  background:var(--accent-soft);padding:.05rem .4rem;border-radius:4px;
+  margin-left:auto;
+}
+.chip-now{
+  font-family:var(--font-mono);font-size:.62rem;letter-spacing:.06em;
+  color:var(--key);background:var(--key-soft);
+  padding:.05rem .4rem;border-radius:4px;
+}
+.tdesc{display:block;font-size:.9rem;margin-top:.15rem;line-height:1.65}
+.tnote{display:block;font-size:.79rem;color:var(--muted);margin-top:.15rem;line-height:1.65}
+.task.now .bullet{border-color:var(--key);box-shadow:0 0 0 3px var(--key-soft)}
+.task.now .stag{color:var(--key)}
+
+/* ---- steps ---- */
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:.5rem}
+ol.steps li{
+  counter-increment:s;display:grid;grid-template-columns:1.9rem 1fr;gap:.75rem;
+  font-size:.89rem;padding:.55rem 0;border-bottom:1px dashed var(--line);
+}
+ol.steps li:last-child{border-bottom:0}
+ol.steps li::before{
+  content:counter(s,decimal-leading-zero);
+  font-family:var(--font-mono);font-size:.68rem;color:var(--accent);
+  padding-top:.28rem;
+}
+
+/* ---- checkpoints ---- */
+.checks{display:grid;gap:.55rem;margin:0;padding:0;list-style:none}
+.chk{
+  display:grid;grid-template-columns:auto 1fr;gap:.85rem;align-items:start;
+  padding:.9rem 1rem;background:var(--bg-2);
+  border:1px solid var(--line);border-radius:10px;cursor:pointer;
+}
+.chk input{
+  appearance:none;-webkit-appearance:none;
+  width:1.1rem;height:1.1rem;margin:.28rem 0 0;flex:0 0 auto;
+  border:1.5px solid var(--faint);border-radius:4px;cursor:pointer;
+  position:relative;background:transparent;transition:background .15s,border-color .15s;
+}
+.chk input:checked{background:var(--accent);border-color:var(--accent)}
+.chk input:checked::after{
+  content:"";position:absolute;left:.3rem;top:.09rem;width:.33rem;height:.62rem;
+  border-right:2px solid var(--bg);border-bottom:2px solid var(--bg);
+  transform:rotate(42deg);
+}
+.chk .c{min-width:0}
+.chk .d{
+  font-family:var(--font-mono);font-size:.66rem;color:var(--accent);letter-spacing:.04em;
+}
+.chk .q{display:block;font-size:.89rem;line-height:1.7;margin-top:.1rem}
+.chk.done .q{color:var(--faint);text-decoration:line-through;text-decoration-thickness:1px}
+.chk.done .d{color:var(--faint)}
+
+/* ---- risks ---- */
+.risks{margin:0;padding:0;list-style:none;display:grid;gap:.5rem}
+.risks li{
+  display:grid;grid-template-columns:auto 1fr;gap:.6rem;
+  font-size:.88rem;line-height:1.7;padding:.6rem 0;
+  border-bottom:1px solid var(--line-2);
+}
+.risks li:last-child{border-bottom:0}
+.risks .arrow{font-family:var(--font-mono);font-size:.7rem;color:var(--faint);padding-top:.22rem}
+.risks b{font-weight:600}
+.risks em{font-style:normal;color:var(--muted)}
+
+/* ---- winter ---- */
+.winter{
+  margin:0;padding:1rem 1.15rem;font-size:.86rem;line-height:1.75;
+  background:var(--key-soft);border-radius:10px;color:var(--muted);
+}
+.winter b{color:var(--key);font-weight:600}
+.winter span{color:var(--muted)}
+
+footer{
+  margin-top:3.4rem;padding-top:1.1rem;border-top:1px solid var(--line);
+  display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;
+  font-family:var(--font-mono);font-size:.68rem;color:var(--faint);
+}
+.rst{
+  font-family:var(--font-mono);font-size:.68rem;color:var(--faint);
+  background:none;border:0;padding:.2rem 0;cursor:pointer;
+  text-decoration:underline;text-underline-offset:3px;
+}
+.rst:hover{color:var(--fg)}
+
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  *{transition:none!important;animation:none!important}
+}
+@media (max-width:430px){
+  .role{grid-template-columns:4.6rem 1fr;gap:.7rem}
+  .ch{flex-basis:2.2rem}
+  .cnt{font-size:.62rem}
+  .principles li{grid-template-columns:1.7rem 1fr;gap:.6rem;padding:.85rem .85rem}
+  .thour{margin-left:0}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="in">
+    <span class="tb-name">线代方案 <span>A</span></span>
+    <span class="tb-prog"><span id="tbDone">0</span>/<span id="tbTotal">0</span></span>
+  </div>
+  <div class="tb-rail"><i id="tbFill"></i></div>
+</div>
+
+<div class="wrap">
+
+  <header class="hero">
+    <p class="eyebrow">Linear Algebra · Plan A</p>
+    <h1>主渠道转移</h1>
+    <p class="dek">课堂只取重点，LALU 当主线，教材做校验。目标是把「会算」变成「有结构」。</p>
+
+    <div class="thesis">
+      <span class="lb">核心一句</span>
+      <p>矩阵是线性映射在某组基下的<b>坐标表示</b>。这句话通了，第 4 章到第 8 章都通；不通，后面全是符号搬运。</p>
+    </div>
+
+    <p class="meta">
+      <span>11.27 起</span><i class="dot"></i>
+      <span><em>6</em> 个阶段</span><i class="dot"></i>
+      <span><em>11</em> 章映射</span><i class="dot"></i>
+      <span><em>4</em> 个卡点</span>
+    </p>
+  </header>
+
+  <section>
+    <h2><span class="n">01</span>总原则</h2>
+    <ul class="principles">
+      <li><span class="k">a</span><span class="t"><b>课堂只取三样</b><span>老师强调的定理名、黑板上的例题编号、考试范围的口头提示。其余不追。</span></span></li>
+      <li><span class="k">b</span><span class="t"><b>LALU 先行，教材校验</b><span>先读讲义建立「读懂」的感觉，再对教材核对定义原文。冲突时以教材为准。</span></span></li>
+      <li><span class="k">c</span><span class="t"><b>合上重推是唯一验证</b><span>读完一节合上讲义，白纸上写出定义、定理和一个自己举的例子。写不出来就是没读进去。</span></span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">02</span>材料分工</h2>
+    <dl class="roles">
+      <div class="role"><dt>LALU</dt><dd><span class="r">读得懂</span><span class="d">主线，按映射表挑节读，不通读</span></dd></div>
+      <div class="role"><dt>教材</dt><dd><span class="r">对不对</span><span class="d">每节读完对一次定义原文</span></dd></div>
+      <div class="role"><dt>课堂</dt><dd><span class="r">考不考</span><span class="d">只记重点和例题编号</span></dd></div>
+      <div class="role"><dt>往年题</dt><dd><span class="r">怎么考</span><span class="d">考前两周，3–5 套</span></dd></div>
+      <div class="role"><dt>同学</dt><dd><span class="r">补漏</span><span class="d">每周对一次进度和重点</span></dd></div>
+    </dl>
+  </section>
+
+  <section>
+    <h2><span class="n">03</span>章节映射<span class="hint">点开看处置</span></h2>
+    <div class="map">
+
+      <details>
+        <summary><span class="ch">ch1</span><span class="ct">集合、关系、运算、结构</span><span class="cnt">扫 1 · 跳 1</span><span class="ico">+</span></summary>
+        <div class="body">
+          <div class="ln skim"><b>扫读</b><span class="v">讲1、讲2 相关小节</span></div>
+          <div class="ln skip"><b>跳过</b><span class="v">4.5 商空间</span></div>
+          <p class="note">期中已过，只为把骨架串起来，不做习题。商空间课程没有，是最容易白耗时间的坑。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary><span class="ch">ch2</span><span class="ct">线性空间、内积空间</span><span class="cnt">精 5 · 扫 1</span><span class="ico">+</span></summary>
+        <div class="body">
+          <div class="ln deep"><b>精读</b><span class="v">3.2.3 基与维数 · 3.2.4 极大无关组 · 3.3 向量的坐标 · 4.1 交并和 · 4.3 维数公式</span></div>
+          <div class="ln skim"><b>扫读</b><span class="v">4.2 覆盖定理（时间紧可整节跳）</span></div>
+          <div class="ln skip"><b>跳过</b><span class="v">4.5 商空间</span></div>
+          <p class="note">内积部分在讲19.1–19.2，顺序和课程相反，推到<b>阶段 5 之前</b>再读。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary><span class="ch">ch3</span><span class="ct">线性映射</span><span class="cnt">精 4 · 跳 1 讲</span><span class="ico">+</span></summary>
+        <div class="body">
+          <div class="ln deep"><b>精读</b><span class="v">5.1 定义 · 5.2 像与核 · 5.4 线性映射基本定理 · 5.6 可逆与同构</span></div>
+          <div class="ln skim"><b>扫读</b><span class="v">5.3 线性映射的确定 · 5.5 像与核进一步 · 5.7 积与直和</span></div>
+          <div class="ln skip"><b>跳过</b><span class="v">讲6 对偶空间 整讲</span></div>
+          <p class="note"><b>5.4 就是维数定理</b> dim V = dim ker T + dim im T，后面所有秩的结论都从这里来。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary><span class="ch">ch4</span><span class="ct">矩阵</span><span class="cnt">精 9 · 跳 3</span><span class="ico">+</span></summary>
+        <div class="body">
+          <div class="ln deep"><b>精读</b><span class="v">7.1 矩阵表示 · 7.2 同构 · 7.3 矩阵乘法 · 7.4 逆 · 8.1 秩 · 8.2 过渡矩阵与基变换 · 8.4 初等矩阵 · 9.6 打洞法 · 9.8 秩等式与不等式</span></div>
+          <div class="ln skim"><b>扫读</b><span class="v">7.5 转置 · 7.7 分块 · 8.3 · 8.5 · 8.6 · 9.1–9.5</span></div>
+          <div class="ln skip"><b>跳过</b><span class="v">7.5.3 对偶映射的矩阵表示 · 7.6 共轭 · 未竟专题二</span></div>
+          <p class="note"><b>7.1</b> 就是你觉得卡住的那句话：矩阵是映射在某组基下的坐标表示。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary><span class="ch">ch5</span><span class="ct">行列式</span><span class="cnt">精 6 · 扫 3 · 跳 2</span><span class="ico">+</span></summary>
+        <div class="body">
+          <div class="ln course"><b>课程</b><span class="v">5.1 定义 · 5.2 按行列展开 · 5.3 乘积的行列式 · 5.4 Cramer 法则</span></div>
+          <div class="ln deep"><b>精读</b><span class="v">10.1 导言（10.1.2 从体积变化到行列式）· 10.2 公理化定义 · 10.5.1 基本性质 · 10.5.2 打洞法 · 10.6 伴随矩阵 · 10.8 计算技巧</span></div>
+          <div class="ln skim"><b>扫读</b><span class="v">10.3 逆序数定义 · 10.4 递归式定义 · 10.7 行列式秩</span></div>
+          <div class="ln skip"><b>跳过</b><span class="v">10.5.3 行列式与函数 · 10.9 Cauchy-Binet</span></div>
+          <p class="note">三种定义懂一种即可，考试不会让你证等价性。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary><span class="ch">ch6</span><span class="ct">线性方程组与线性几何</span><span class="cnt">精 3 · 扫 1</span><span class="ico">+</span></summary>
+        <div class="body">
+          <div class="ln course"><b>课程</b><span class="v">6.1 齐次方程组 · 6.2 非齐次方程组 · 6.3 线性图形的几何问题</span></div>
+          <div class="ln deep"><b>精读</b><span class="v">11.1 解的一般理论（齐次 / 非齐次）· 11.2 几何解释 · 11.4 拓展题型全部</span></div>
+          <div class="ln skim"><b>扫读</b><span class="v">11.3 理论应用</span></div>
+          <p class="note"><b>11.4 是考试高频</b>：含参数、同解、公共解、反问题，别省。6.3 的几何问题对应 11.2。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary><span class="ch">ch7</span><span class="ct">特征值、矩阵的标准形</span><span class="cnt">精 8 · 扫 2</span><span class="ico">+</span></summary>
+        <div class="body">
+          <div class="ln course"><b>课程</b><span class="v">7.1 正交变换与正交矩阵 · 7.2* 二次曲线化标准形 · 7.3 相似矩阵 · 7.4 特征值 · 7.5 可对角化 · 7.6 实对称矩阵对角化 · 7.7 双线性函数与二次型 · 7.8 相合标准形 · 7.9 正定二次型</span></div>
+          <div class="ln deep"><b>精读</b><span class="v">20.1.3 保积自同构（对 7.1）· 14.1 相似 · 14.2 不变子空间 · 14.3 特征值与特征向量 · 15.1 可对角化条件</span></div>
+          <div class="ln deep"><b>精读</b><span class="v">22.1–22.5 二次型（对 7.7–7.9）· 17.1 Hamilton-Cayley</span></div>
+          <div class="ln skim"><b>扫读</b><span class="v">14.4 实复域 · 14.5 特征值估计 · 15.2 分块对角 · 15.3 上三角 · 22.6</span></div>
+          <div class="ln skip"><b>跳过</b><span class="v">讲16 若当标准形 整讲——课程第 7 章没有它</span></div>
+          <p class="note"><b>全课程最重的一章</b>，九个节。7.2 的二次曲线化标准形就是讲22 加 21.7 的二维版，不用另找材料。</p>
+          <p class="note"><b>顺序跟课程走</b>：7.1（20.1.3）→ 7.3–7.6（讲14 / 15.1）→ 7.7–7.9（讲22）→ 7.2 最后当应用题收尾。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary><span class="ch">ch8</span><span class="ct">常见曲面与二次曲面分类</span><span class="cnt">精 1 · 扫 1</span><span class="ico">+</span></summary>
+        <div class="body">
+          <div class="ln course"><b>课程</b><span class="v">8.1 球面 柱面 锥面 旋转面 · 8.2 空间曲线的方程 · 8.3 二次曲面 · 8.4* 二次曲面的分类</span></div>
+          <div class="ln deep"><b>精读</b><span class="v">21.7 二次曲面及其分类（对 8.3 / 8.4）</span></div>
+          <div class="ln skim"><b>扫读</b><span class="v">21.1–21.3（球面、柱面、锥面的方程从哪来）</span></div>
+          <p class="note">8.1 的四种曲面<b>教材 + 自己画图</b>最快，LALU 在这块讲得少。8.4 带 * 号，按老师给的范围决定深浅。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary><span class="ch">ch9</span><span class="ct">空间曲线与空间曲面</span><span class="cnt">LALU 无覆盖</span><span class="ico">+</span></summary>
+        <div class="body">
+          <div class="ln course"><b>课程</b><span class="v">9.1 向量函数及其微积分 · 9.2 弧长与弗雷耐标架 · 9.3 曲率 挠率 · 9.4 特殊空间曲线 · 9.5 曲面表示与切平面 · 9.6 第一基本形式</span></div>
+          <div class="ln skim"><b>扫读</b><span class="v">21.6 曲面上的标架（只对 9.5 / 9.6 有用）</span></div>
+          <p class="note"><b>这章是微分几何</b>，主体是向量函数求导求积分，LALU 基本不涉及。但正因如此它靠的是<b>数学分析</b>——你的强项，直接读教材，别绕道。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary><span class="ch">ch10</span><span class="ct">正交变换、仿射变换、射影变换</span><span class="cnt">精 3</span><span class="ico">+</span></summary>
+        <div class="body">
+          <div class="ln deep"><b>精读</b><span class="v">20.1.3 保积自同构（正交变换的代数定义）· 21.4 仿射变换 · 21.5 射影空间</span></div>
+          <p class="note">射影变换可以直接对到图形学的<b>齐次坐标与透视投影矩阵</b>，用这个场景切入最快。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary><span class="ch">ch11</span><span class="ct">非欧几何简介</span><span class="cnt">无对应</span><span class="ico">+</span></summary>
+        <div class="body">
+          <div class="ln skip"><b>LALU</b><span class="v">讲义里没有这一章</span></div>
+          <p class="note">只能用教材。考前两小时读概念，不深究证明，当简答题准备。</p>
+        </div>
+      </details>
+
+    </div>
+    <p class="note" style="margin-top:.9rem">全部跳过：讲6 对偶空间 · 4.2 覆盖定理 · 4.5 商空间 · 讲12 数学史 · 讲23 张量 · 讲24 微积分 · 讲25 最优化 · 所有「未竟专题」。</p>
+  </section>
+
+  <section>
+    <h2><span class="n">04</span>时间表<span class="hint">按日期自动定位当前阶段</span></h2>
+    <ul class="phases" id="phases">
+      <li class="task" data-range="2026-11-28,2026-11-29"><span class="bullet"></span><div class="tt"><div class="top"><span class="stag">阶段 0 · 11.28–11.29</span><span class="thour">4h</span></div><span class="tdesc">讲5：5.1 / 5.2 / 5.4 / 5.6</span><span class="tnote">先把维数定理推一遍，这是后面一切的地基</span></div></li>
+      <li class="task" data-range="2026-11-30,2026-12-06"><span class="bullet"></span><div class="tt"><div class="top"><span class="stag">阶段 1 · 11.30–12.6</span><span class="thour">5h</span></div><span class="tdesc">讲7 精读区 + 8.1 秩 + 8.2 基变换</span><span class="tnote">打通「矩阵 = 映射的坐标表示」</span></div></li>
+      <li class="task" data-range="2026-12-07,2026-12-13"><span class="bullet"></span><div class="tt"><div class="top"><span class="stag">阶段 2 · 12.7–12.13</span><span class="thour">5h</span></div><span class="tdesc">讲10 行列式 + 8.4 初等矩阵</span><span class="tnote">跟课程 ch5 同步走</span></div></li>
+      <li class="task" data-range="2026-12-14,2026-12-20"><span class="bullet"></span><div class="tt"><div class="top"><span class="stag">阶段 3 · 12.14–12.20</span><span class="thour">2h</span></div><span class="tdesc">讲11.1 / 11.2</span><span class="tnote">大素调研 DDL 周，只保最低投入</span></div></li>
+      <li class="task" data-range="2026-12-21,2026-12-27"><span class="bullet"></span><div class="tt"><div class="top"><span class="stag">阶段 4 · 12.21–12.27</span><span class="thour">6h</span></div><span class="tdesc">20.1.3 + 讲14 + 15.1</span><span class="tnote">跟课程 ch7 前六个节：7.1 正交变换、7.3–7.6 相似与对角化</span></div></li>
+      <li class="task" data-range="2026-12-28,2027-01-03"><span class="bullet"></span><div class="tt"><div class="top"><span class="stag">阶段 5 · 12.28–1.3</span><span class="thour">8h</span></div><span class="tdesc">19.1 / 19.2 + 讲22 + 21.7</span><span class="tnote">接住课程 ch7 后半（7.7–7.9 二次型、7.2 二次曲线）和整个 ch8。先补内积再读二次型，否则正交对角化接不上</span></div></li>
+      <li class="task" data-range="2027-01-04,2027-01-20"><span class="bullet"></span><div class="tt"><div class="top"><span class="stag">阶段 6 · 1.4–考前</span><span class="thour">12h</span></div><span class="tdesc">21.1–21.5 + 教材 ch9 弗雷耐 + ch11 非欧 + 往年题 3–5 套</span><span class="tnote">ch9 是微分几何，靠数分底子直接读教材。错题只记一行错因</span></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">05</span>每节的动作<span class="hint">固定四步</span></h2>
+    <ol class="steps">
+      <li><span>读 LALU 这一节，不翻教材。</span></li>
+      <li><span><b>合上讲义</b>，白纸写：定义、定理、一个自己举的例子。</span></li>
+      <li><span>翻教材对应小节，核对符号和定义原文（注意基变换矩阵的左乘右乘约定）。</span></li>
+      <li><span>做 LALU 该节 A、B 组习题，C 组跳过。错题只记一行：<b>错因是什么</b>。</span></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2><span class="n">06</span>自测卡点<span class="hint">过不了就回去重读</span></h2>
+    <ul class="checks" id="checks">
+      <li class="chk"><input type="checkbox" id="c1"><label class="c" for="c1"><span class="d">12.6</span><span class="q">不看书写出「A 是 T 在基下的矩阵」，并解释矩阵乘法 = 映射复合</span></label></li>
+      <li class="chk"><input type="checkbox" id="c2"><label class="c" for="c2"><span class="d">12.13</span><span class="q">用公理化定义推出三阶行列式的展开式，会用打洞法</span></label></li>
+      <li class="chk"><input type="checkbox" id="c3"><label class="c" for="c3"><span class="d">12.27</span><span class="q">给一个 3×3 矩阵，判断能否对角化并说明理由</span></label></li>
+      <li class="chk"><input type="checkbox" id="c4"><label class="c" for="c4"><span class="d">1.3</span><span class="q">写出二次曲面的标准形分类；说出正交变换的两种等价定义</span></label></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">07</span>风险与退路</h2>
+    <ul class="risks">
+      <li><span class="arrow">→</span><span><b>12.6 前没走完讲5 + 讲7。</b><em>砍掉讲8、讲9 的全部扫读，只留 8.1 和 8.2。</em></span></li>
+      <li><span class="arrow">→</span><span><b>ch9 微分几何来不及。</b><em>只保 9.1–9.3（曲线），9.5 / 9.6 按老师给的范围取舍。</em></span></li>
+      <li><span class="arrow">→</span><span><b>12.20 那周完全被大素吞掉。</b><em>讲11 只留 11.1，11.4 挪到阶段 6。</em></span></li>
+      <li><span class="arrow">→</span><span><b>期末只剩两周。</b><em>退到纯刷题：LALU 只当速查手册，主攻往年题，保良好。</em></span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">08</span>寒假预留</h2>
+    <p class="winter"><b>12.4.4 机器学习 · 20.5 奇异值分解 · 讲23 张量。</b><span>三块对本专业价值最高，但和本学期考试无关，现在不碰。</span></p>
+  </section>
+
+  <footer>
+    <span>LALU 主线 · 教材校验</span>
+    <button class="rst" id="rst" type="button">清空勾选</button>
+  </footer>
+</div>
+
+<script>
+(function(){
+  var KEY="lalu-plan-a-v1";
+  var phases=Array.prototype.slice.call(document.querySelectorAll('.task[data-range]'));
+  var checks=Array.prototype.slice.call(document.querySelectorAll('.chk'));
+  var fill=document.getElementById('tbFill');
+  var tbDone=document.getElementById('tbDone');
+  var tbTotal=document.getElementById('tbTotal');
+  var rst=document.getElementById('rst');
+  var state={};
+
+  try{ state=JSON.parse(localStorage.getItem(KEY)||'{}')||{}; }catch(e){ state={}; }
+
+  function save(){ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} }
+
+  function paint(){
+    var n=0;
+    phases.forEach(function(li,idx){
+      var on=!!state['ph'+idx];
+      li.classList.toggle('done',on);
+      li.querySelector('.bullet').style.background = on ? 'var(--accent)' : 'var(--bg)';
+      li.querySelector('.bullet').style.borderColor = on ? 'var(--accent)' : '';
+      if(on) n++;
+    });
+    checks.forEach(function(li){
+      var input=li.querySelector('input');
+      var on=!!input.checked;
+      li.classList.toggle('done',on);
+      if(on) n++;
+    });
+    var total=phases.length+checks.length;
+    tbDone.textContent=n;
+    tbTotal.textContent=total;
+    fill.style.width=total?Math.round(n/total*100)+'%':'0%';
+  }
+
+  /* 当前阶段 */
+  (function(){
+    var now=new Date(); now.setHours(0,0,0,0);
+    var upcoming=null;
+    phases.forEach(function(li){
+      var p=li.dataset.range.split(',');
+      var s=new Date(p[0]+'T00:00:00');
+      var e=new Date(p[1]+'T00:00:00'); e.setHours(23,59,59);
+      if(now>=s && now<=e){ mark(li,'当前'); }
+      else if(!upcoming && now<s){ upcoming=li; }
+    });
+    if(upcoming && !document.querySelector('.task.now')) mark(upcoming,'接下来');
+    function mark(li,text){
+      li.classList.add('now');
+      var top=li.querySelector('.top');
+      var chip=document.createElement('span');
+      chip.className='chip-now'; chip.textContent=text;
+      top.insertBefore(chip,top.querySelector('.thour'));
+    }
+  })();
+
+  phases.forEach(function(li,idx){
+    li.style.cursor='pointer';
+    li.addEventListener('click',function(e){
+      if(e.target.closest('a')) return;
+      state['ph'+idx]=!state['ph'+idx]; save(); paint();
+    });
+  });
+
+  checks.forEach(function(li){
+    li.querySelector('input').addEventListener('change',paint);
+  });
+
+  var armed=false,timer=null;
+  rst.addEventListener('click',function(){
+    if(!armed){
+      armed=true; rst.textContent='再点一次确认';
+      timer=setTimeout(function(){ armed=false; rst.textContent='清空勾选'; },3000);
+      return;
+    }
+    clearTimeout(timer); armed=false; rst.textContent='清空勾选';
+    state={}; save();
+    document.querySelectorAll('.chk input').forEach(function(i){ i.checked=false; });
+    paint();
+  });
+
+  paint();
+})();
+</script>
+</body>
+</html>
